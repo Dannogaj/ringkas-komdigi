@@ -1,0 +1,57 @@
+# Ringkas Artikel
+
+Website peringkas artikel, berita, dan siaran pers dari situs publik mana pun.
+Next.js (App Router) · Tailwind CSS 4 · Lucide · Gemini API.
+
+## Menjalankan
+
+Butuh Node.js 22.18 atau lebih baru.
+
+```bash
+npm install
+cp .env.example .env.local   # isi GEMINI_API_KEY
+npm run dev                  # http://localhost:3000
+```
+
+Produksi: `npm run build && npm start`. Uji: `npm test`.
+
+## Deploy (Vercel)
+
+1. Unggah folder ini ke repositori GitHub, lalu impor di Vercel.
+2. Tambahkan variabel `GEMINI_API_KEY` dan `TRUST_PROXY=true`.
+
+## API
+
+`POST /api/summarize`
+
+```json
+{ "mode": "url", "url": "https://www.komdigi.go.id/...", "style": "5w1h" }
+{ "mode": "text", "title": "opsional", "text": "isi artikel...", "style": "poin" }
+```
+
+`style`: `5w1h`, `poin`, atau `dampak`. Galat: `{ "error": { "code", "message" } }`.
+
+## Keamanan
+
+- Hanya nama domain publik (alamat IP dan jaringan lokal ditolak); kredensial di URL dan port khusus ditolak; `http` dinaikkan ke `https`.
+- IP hasil DNS diperiksa pada saat koneksi (anti DNS rebinding); alamat privat/loopback ditolak.
+- Setiap redirect divalidasi ulang (maks. 4). Batas waktu 12 detik, batas ukuran 3 MB, hanya HTML.
+- API key hanya di server. Isi artikel diperlakukan sebagai data pada prompt.
+- Rate limit di memori. Tanpa `TRUST_PROXY=true`, hanya batas total server yang berlaku.
+  Untuk trafik publik, gunakan rate limit di tingkat platform atau Redis.
+
+## Batasan
+
+Untuk URL `/berita/{kategori}/detail/{slug}`, server lebih dulu mencoba API konten
+`web.komdigi.go.id` (tidak resmi, belum diuji langsung), lalu HTML halaman.
+
+Ekstraksi teks bersifat heuristik. Bila portal merender isi lewat JavaScript atau memblokir server,
+pengguna diarahkan ke tab **Tempel Teks Manual**.
+
+## Struktur
+
+- `app/api/summarize/route.ts` — endpoint
+- `lib/` — validasi URL, fetch aman, ekstraksi, Gemini (System Prompt ada di `lib/gemini.ts`)
+- `components/` — antarmuka
+
+Catatan: karena URL apa pun diterima, pasang rate limit yang ketat sebelum website dibuka untuk publik.
