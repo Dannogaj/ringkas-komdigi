@@ -18,6 +18,8 @@ export type Summary = {
   style: SummaryStyle;
   sections: Section[];
   sourceUrl: string | null;
+  /** Nama file bila ringkasan berasal dari unggahan. */
+  sourceName?: string;
   originalMinutes: number;
   summaryMinutes: number;
   savedMinutes: number;
