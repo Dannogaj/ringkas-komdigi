@@ -20,3 +20,11 @@ export function safeFileName(raw: string): string {
   const base = raw.split(/[\\/]/).pop() ?? "";
   return base.replace(/[\u0000-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "").trim().slice(-120);
 }
+
+/** Memeriksa isi file, bukan hanya namanya: file .exe yang diganti nama menjadi .pdf tetap ditolak. */
+export function hasSignature(bytes: Uint8Array, kind: FileKind): boolean {
+  const starts = (sig: number[]) => sig.every((b, i) => bytes[i] === b);
+  return kind === "pdf"
+    ? starts([0x25, 0x50, 0x44, 0x46, 0x2d]) // %PDF-
+    : starts([0x50, 0x4b, 0x03, 0x04]); // ZIP, wadah file .docx
+}
