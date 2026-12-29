@@ -34,6 +34,14 @@ Produksi: `npm run build && npm start`. Uji: `npm test`.
 `POST /api/extract` membaca file PDF atau Word (.docx), maksimal 4 MB. Body berisi file mentah dan
 header `X-File-Name` berisi nama file (URL-encoded). Hasil: `{ "title", "text", "truncated" }`.
 
+`POST /api/ask` menjawab pertanyaan (5-300 karakter) hanya dari teks artikel yang dikirim:
+
+```json
+{ "title": "judul", "text": "isi artikel...", "question": "Berapa targetnya?" }
+```
+
+Hasil: `{ "found", "answer", "quote" }`. `quote` dikosongkan server bila tidak benar-benar ada di artikel.
+
 ## Keamanan
 
 - Hanya nama domain publik (alamat IP dan jaringan lokal ditolak); kredensial di URL dan port khusus ditolak; `http` dinaikkan ke `https`.
@@ -58,6 +66,7 @@ pengguna diarahkan ke tab **Tempel Teks Manual**.
 ## Struktur
 
 - `app/api/summarize/route.ts` — endpoint ringkasan
+- `app/api/ask/route.ts` — endpoint tanya jawab (prompt ada di `lib/ask.ts`)
 - `app/api/extract/route.ts` — endpoint pembaca file (`lib/upload.ts`, `lib/document.ts`)
 - `lib/` — validasi URL, fetch aman, ekstraksi, Gemini (System Prompt ada di `lib/gemini.ts`)
 - `components/` — antarmuka
