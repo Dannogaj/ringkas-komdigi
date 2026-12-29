@@ -1,0 +1,41 @@
+"use client";
+import { MessageCircleQuestion, Send } from "lucide-react";
+import { useState } from "react";
+import { MAX_QUESTION, MIN_QUESTION, type Answer, type Summary } from "@/lib/types.ts";
+
+type Item = Answer & { question: string };
+
+export default function AskPanel({ summary }: { summary: Summary }) {
+  const [question, setQuestion] = useState("");
+  const [items, setItems] = useState<Item[]>([]);
+
+  async function submit(text: string) {
+    const q = text.trim();
+    if (q.length < MIN_QUESTION) return;
+    const res = await fetch("/api/ask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: summary.title, text: summary.articleText, question: q }),
+    });
+    const data = await res.json();
+    if (!res.ok) return;
+    setItems((prev) => [...prev, { ...data, question: q }]);
+    setQuestion("");
+  }
+
+  return (
+    <section aria-labelledby="judul-tanya" className="card p-5 sm:p-6">
+      <h2 id="judul-tanya" className="flex items-center gap-2 text-lg font-bold"><MessageCircleQuestion aria-hidden className="size-5 text-accent-text" />Tanya artikel ini</h2>
+      <p className="mt-1 text-sm text-muted">AI menjawab hanya dari isi artikel.</p>
+
+      <form onSubmit={(e) => { e.preventDefault(); submit(question); }} className="mt-4">
+        <label htmlFor="pertanyaan" className="mb-1.5 block text-sm font-semibold">Pertanyaan Anda</label>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <input id="pertanyaan" value={question} maxLength={MAX_QUESTION} autoComplete="off" onChange={(e) => setQuestion(e.target.value)}
+            placeholder="Contoh: Berapa target yang disebutkan?" className="field sm:flex-1" />
+          <button type="submit" disabled={question.trim().length < MIN_QUESTION} className="btn-primary min-h-12"><Send aria-hidden className="size-4" />Tanya</button>
+        </div>
+      </form>
+    </section>
+  );
+}
