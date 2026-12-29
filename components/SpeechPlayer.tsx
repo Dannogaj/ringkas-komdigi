@@ -22,6 +22,12 @@ export default function SpeechPlayer({ speech }: { speech: ReturnType<typeof use
           </select>
         </label>
       </div>
+      {status !== "idle" && (
+        <div role="progressbar" aria-label="Kemajuan pembacaan" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(speech.progress * 100)}
+          className="mt-3 h-1.5 overflow-hidden rounded-full bg-line">
+          <div className="h-full origin-left rounded-full bg-accent-text transition-transform" style={{ transform: `scaleX(${speech.progress})` }} />
+        </div>
+      )}
       {speech.support === "no-voice" && (
         <p className="mt-2 text-sm text-muted">Suara bahasa Indonesia belum terpasang di perangkat ini, jadi pelafalannya bisa terdengar asing.</p>
       )}
