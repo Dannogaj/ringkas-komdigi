@@ -1,6 +1,6 @@
 "use client";
-import { MessageCircleQuestion, Quote, Send } from "lucide-react";
-import { useState } from "react";
+import { AlertTriangle, Loader2, MessageCircleQuestion, Quote, Send } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { MAX_QUESTION, MIN_QUESTION, type Answer, type Summary } from "@/lib/types.ts";
 
 type Item = Answer & { question: string };
@@ -8,19 +8,33 @@ type Item = Answer & { question: string };
 export default function AskPanel({ summary }: { summary: Summary }) {
   const [question, setQuestion] = useState("");
   const [items, setItems] = useState<Item[]>([]);
+  const [pending, setPending] = useState("");
+  const [error, setError] = useState("");
+  const controller = useRef<AbortController | null>(null);
+
+  useEffect(() => () => controller.current?.abort(), []);
 
   async function submit(text: string) {
     const q = text.trim();
-    if (q.length < MIN_QUESTION) return;
-    const res = await fetch("/api/ask", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title: summary.title, text: summary.articleText, question: q }),
-    });
-    const data = await res.json();
-    if (!res.ok) return;
-    setItems((prev) => [...prev, { ...data, question: q }]);
-    setQuestion("");
+    if (q.length < MIN_QUESTION || pending) return;
+    const current = (controller.current = new AbortController());
+    setPending(q); setError(""); setQuestion("");
+    try {
+      const res = await fetch("/api/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: summary.title, text: summary.articleText, question: q }),
+        signal: current.signal,
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.answer) setItems((prev) => [...prev, { ...data, question: q }]);
+      else { setError(data?.error?.message ?? `Server tidak memberikan respons yang valid (HTTP ${res.status}).`); setQuestion(q); }
+    } catch {
+      if (current.signal.aborted) return;
+      setError("Tidak dapat terhubung ke server. Periksa koneksi internet Anda.");
+      setQuestion(q); // agar tidak perlu mengetik ulang
+    }
+    setPending("");
   }
 
   return (
@@ -43,6 +57,12 @@ export default function AskPanel({ summary }: { summary: Summary }) {
             </div>
           </div>
         ))}
+        {pending && (
+          <div className="space-y-2">
+            <p className="ml-auto w-fit max-w-[85%] break-words rounded-2xl rounded-br-sm bg-accent px-4 py-2 text-white">{pending}</p>
+            <p className="flex w-fit items-center gap-2 rounded-2xl rounded-bl-sm bg-subtle px-4 py-3 text-muted"><Loader2 aria-hidden className="size-4 animate-spin" />Mencari jawaban di artikel…</p>
+          </div>
+        )}
       </div>
 
       <form onSubmit={(e) => { e.preventDefault(); submit(question); }} className="mt-4">
@@ -50,8 +70,9 @@ export default function AskPanel({ summary }: { summary: Summary }) {
         <div className="flex flex-col gap-2 sm:flex-row">
           <input id="pertanyaan" value={question} maxLength={MAX_QUESTION} autoComplete="off" onChange={(e) => setQuestion(e.target.value)}
             placeholder="Contoh: Berapa target yang disebutkan?" className="field sm:flex-1" />
-          <button type="submit" disabled={question.trim().length < MIN_QUESTION} className="btn-primary min-h-12"><Send aria-hidden className="size-4" />Tanya</button>
+          <button type="submit" disabled={!!pending || question.trim().length < MIN_QUESTION} className="btn-primary min-h-12"><Send aria-hidden className="size-4" />Tanya</button>
         </div>
+        {error && <p role="alert" className="mt-1.5 flex gap-1.5 text-sm font-medium text-danger"><AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" />{error}</p>}
       </form>
     </section>
   );
