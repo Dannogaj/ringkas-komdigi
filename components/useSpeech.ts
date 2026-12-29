@@ -11,8 +11,18 @@ export function useSpeech(summary: Summary) {
   const [index, setIndex] = useState(0);
   const [rate, setRate] = useState(1);
   const rateRef = useRef(1);
+  const [support, setSupport] = useState<"checking" | "none" | "no-voice" | "ok">("checking");
   // Setiap ucapan baru menaikkan nomor sesi, sehingga event dari ucapan lama diabaikan.
   const session = useRef(0);
+
+  // Daftar suara dimuat menyusul, jadi diperiksa ulang saat browser mengabarkannya.
+  useEffect(() => {
+    if (!("speechSynthesis" in window)) return setSupport("none");
+    const check = () => setSupport(pickVoice(window.speechSynthesis.getVoices()) ? "ok" : "no-voice");
+    check();
+    window.speechSynthesis.addEventListener?.("voiceschanged", check);
+    return () => window.speechSynthesis.removeEventListener?.("voiceschanged", check);
+  }, []);
 
   const halt = useCallback(() => {
     session.current++;
@@ -54,5 +64,5 @@ export function useSpeech(summary: Summary) {
   // Berhenti saat ringkasan diganti atau halaman ditutup.
   useEffect(() => () => { halt(); setStatus("idle"); setIndex(0); }, [summary, halt]);
 
-  return { status, play: () => speakFrom(status === "paused" ? index : 0), pause, stop, rate, changeRate };
+  return { support, status, play: () => speakFrom(status === "paused" ? index : 0), pause, stop, rate, changeRate };
 }

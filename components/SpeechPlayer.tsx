@@ -6,6 +6,7 @@ const RATES = [0.75, 1, 1.25, 1.5, 2];
 
 export default function SpeechPlayer({ speech }: { speech: ReturnType<typeof useSpeech> }) {
   const { status } = speech;
+  if (speech.support === "checking" || speech.support === "none") return null;
   const label = status === "playing" ? "Jeda" : status === "paused" ? "Lanjutkan" : "Dengarkan";
   return (
     <section aria-label="Dengarkan ringkasan" className="border-b border-line p-4 sm:px-6">
@@ -21,6 +22,9 @@ export default function SpeechPlayer({ speech }: { speech: ReturnType<typeof use
           </select>
         </label>
       </div>
+      {speech.support === "no-voice" && (
+        <p className="mt-2 text-sm text-muted">Suara bahasa Indonesia belum terpasang di perangkat ini, jadi pelafalannya bisa terdengar asing.</p>
+      )}
     </section>
   );
 }
