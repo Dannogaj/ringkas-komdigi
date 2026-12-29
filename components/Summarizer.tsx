@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { checkUrl } from "@/lib/domain.ts";
 import { MAX_TEXT, MIN_TEXT, STYLE_LABEL, type Summary, type SummaryStyle } from "@/lib/types.ts";
 import { checkFile } from "@/lib/upload.ts";
+import AskPanel from "./AskPanel";
 import FilePicker from "./FilePicker";
 import HistoryList from "./HistoryList";
 import ResultCard from "./ResultCard";
@@ -238,7 +239,13 @@ export default function Summarizer() {
                   </button>
                 )}
               </div>
-            ) : result ? <ResultCard summary={result} />
+            ) : result ? (
+              <div className="space-y-6">
+                <ResultCard summary={result} />
+                {/* Riwayat dari versi lama belum menyimpan teks artikelnya. */}
+                {result.articleText && <AskPanel key={result.createdAt} summary={result} />}
+              </div>
+            )
             : (
               <div className="card grid min-h-64 place-items-center border-dashed p-8 text-center lg:min-h-[32rem]">
                 <div>
