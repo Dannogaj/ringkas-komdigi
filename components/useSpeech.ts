@@ -64,5 +64,11 @@ export function useSpeech(summary: Summary) {
   // Berhenti saat ringkasan diganti atau halaman ditutup.
   useEffect(() => () => { halt(); setStatus("idle"); setIndex(0); }, [summary, halt]);
 
-  return { support, status, play: () => speakFrom(status === "paused" ? index : 0), pause, stop, rate, changeRate };
+  const active = status !== "idle";
+  return {
+    /** Bagian yang sedang dibacakan (-1 untuk judul), null bila tidak aktif. */
+    section: active ? chunks[index]?.section ?? null : null,
+    progress: active && chunks.length ? (index + 1) / chunks.length : 0,
+    support, status, play: () => speakFrom(status === "paused" ? index : 0), pause, stop, rate, changeRate,
+  };
 }

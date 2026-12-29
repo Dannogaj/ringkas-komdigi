@@ -50,7 +50,7 @@ export default function ResultCard({ summary }: { summary: Summary }) {
       <div className="space-y-5 p-5 sm:p-6">
         {summary.truncated && <p className="rounded-xl bg-subtle p-3 text-sm">Artikel sangat panjang; hanya bagian awalnya yang diringkas.</p>}
         {summary.sections.map((s, i) => (
-          <section key={i} className="border-l-4 border-accent pl-4">
+          <section key={i} className={`border-l-4 border-accent py-1 pl-4 transition-colors ${speech.section === i ? "rounded-r-lg bg-soft" : ""}`}>
             {s.heading && <h3 className="font-bold">{s.heading}</h3>}
             {s.text && <p className="mt-1 max-w-prose whitespace-pre-line break-words">{s.text}</p>}
             {s.points.length > 0 && (
