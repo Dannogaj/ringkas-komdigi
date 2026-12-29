@@ -49,6 +49,7 @@ export async function POST(req: Request) {
       savedMinutes: Math.max(0, Math.round(originalMinutes - summaryMinutes)),
       truncated,
       createdAt: new Date().toISOString(),
+      articleText: article.text,
     };
     return NextResponse.json(result, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
