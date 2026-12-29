@@ -5,6 +5,8 @@ import { MAX_QUESTION, MIN_QUESTION, type Answer, type Summary } from "@/lib/typ
 
 type Item = Answer & { question: string };
 
+const SUGGESTIONS = ["Siapa saja yang disebut di artikel ini?", "Angka atau target apa yang disebutkan?", "Apa langkah selanjutnya?"];
+
 export default function AskPanel({ summary }: { summary: Summary }) {
   const [question, setQuestion] = useState("");
   const [items, setItems] = useState<Item[]>([]);
@@ -64,6 +66,12 @@ export default function AskPanel({ summary }: { summary: Summary }) {
           </div>
         )}
       </div>
+
+      {!items.length && !pending && (
+        <div className="mt-4 flex flex-wrap gap-2">
+          {SUGGESTIONS.map((s) => <button key={s} type="button" onClick={() => submit(s)} className="btn-ghost py-2 text-left font-medium">{s}</button>)}
+        </div>
+      )}
 
       <form onSubmit={(e) => { e.preventDefault(); submit(question); }} className="mt-4">
         <label htmlFor="pertanyaan" className="mb-1.5 block text-sm font-semibold">Pertanyaan Anda</label>
