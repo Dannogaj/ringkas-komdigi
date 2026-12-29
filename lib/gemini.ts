@@ -50,17 +50,16 @@ export function parseResult(raw: string): GeminiResult {
   return { title: String(data.title ?? "").trim(), releaseDate: String(data.releaseDate ?? "").trim(), sections };
 }
 
-export async function summarize(article: { title: string; date: string; text: string }, style: SummaryStyle): Promise<GeminiResult> {
+/** Mengirim satu permintaan ke Gemini dan mengembalikan teks JSON sesuai skema. */
+export async function callGemini(system: string, prompt: string, schema: object): Promise<string> {
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw new AppError("NO_API_KEY", "Server belum dikonfigurasi: GEMINI_API_KEY belum diisi.", 500);
   const primary = process.env.GEMINI_MODEL || "gemini-3.8-flash";
   const fallback = process.env.GEMINI_FALLBACK_MODEL || "gemini-3.5-flash-lite";
-  const body = article.text.replace(/<\/?artikel>/gi, "");
-  const prompt = `${STYLE_PROMPT[style]}\n\n<artikel>\nJudul: ${article.title || "(tidak diketahui)"}\nTanggal: ${article.date || "(tidak diketahui)"}\n\n${body}\n</artikel>`;
   const payload = JSON.stringify({
-    systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+    systemInstruction: { parts: [{ text: system }] },
     contents: [{ role: "user", parts: [{ text: prompt }] }],
-    generationConfig: { responseMimeType: "application/json", responseSchema: SCHEMA, maxOutputTokens: 8192, thinkingConfig: { thinkingLevel: "low" } },
+    generationConfig: { responseMimeType: "application/json", responseSchema: schema, maxOutputTokens: 8192, thinkingConfig: { thinkingLevel: "low" } },
   });
 
   // Saat model sibuk (503/500): coba lagi sekali, lalu pindah ke model cadangan.
@@ -97,6 +96,11 @@ export async function summarize(article: { title: string; date: string; text: st
     throw new AppError("AI_ERROR", `Layanan AI menolak permintaan (HTTP ${res.status}). Coba lagi atau gunakan teks yang lebih pendek.`, 502);
   }
   const data: any = await res.json();
-  const raw = (data?.candidates?.[0]?.content?.parts ?? []).filter((p: any) => !p.thought).map((p: any) => p.text ?? "").join("");
-  return parseResult(raw);
+  return (data?.candidates?.[0]?.content?.parts ?? []).filter((p: any) => !p.thought).map((p: any) => p.text ?? "").join("");
+}
+
+export async function summarize(article: { title: string; date: string; text: string }, style: SummaryStyle): Promise<GeminiResult> {
+  const body = article.text.replace(/<\/?artikel>/gi, "");
+  const prompt = `${STYLE_PROMPT[style]}\n\n<artikel>\nJudul: ${article.title || "(tidak diketahui)"}\nTanggal: ${article.date || "(tidak diketahui)"}\n\n${body}\n</artikel>`;
+  return parseResult(await callGemini(SYSTEM_PROMPT, prompt, SCHEMA));
 }
