@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { pickVoice, toChunks } from "@/lib/speech.ts";
 import type { Summary } from "@/lib/types.ts";
 
-export type SpeechStatus = "idle" | "playing";
+export type SpeechStatus = "idle" | "playing" | "paused";
 
 export function useSpeech(summary: Summary) {
   const chunks = useMemo(() => toChunks(summary), [summary]);
@@ -36,10 +36,13 @@ export function useSpeech(summary: Summary) {
     next(start);
   }
 
+  // Bukan speechSynthesis.pause(): di Chrome Android fungsi itu tidak bisa dilanjutkan.
+  function pause() { halt(); setStatus("paused"); }
+
   function stop() { halt(); setStatus("idle"); setIndex(0); }
 
   // Berhenti saat ringkasan diganti atau halaman ditutup.
   useEffect(() => () => { halt(); setStatus("idle"); setIndex(0); }, [summary, halt]);
 
-  return { status, play: () => speakFrom(0), stop };
+  return { status, play: () => speakFrom(status === "paused" ? index : 0), pause, stop };
 }
