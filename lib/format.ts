@@ -11,7 +11,7 @@ export function toPlainText(s: Summary): string {
     "",
     body,
     "",
-    s.sourceUrl ? `Sumber: ${s.sourceUrl}` : "Sumber: teks yang ditempel manual",
+    s.sourceUrl ? `Sumber: ${s.sourceUrl}` : s.sourceName ? `Sumber: file ${s.sourceName}` : "Sumber: teks yang ditempel manual",
     "Ringkasan dibuat oleh AI (bukan pernyataan resmi). Verifikasi dengan artikel asli.",
   ].join("\n");
 }

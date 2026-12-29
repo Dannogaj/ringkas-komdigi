@@ -1,19 +1,22 @@
 "use client";
-import { AlertTriangle, ClipboardPaste, FileText, Link2, ListChecks, Loader2, Newspaper, Scale, Sparkles, X } from "lucide-react";
+import { AlertTriangle, ClipboardPaste, FileText, FileUp, Link2, ListChecks, Loader2, Newspaper, Scale, Sparkles, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { checkUrl } from "@/lib/domain.ts";
 import { MAX_TEXT, MIN_TEXT, STYLE_LABEL, type Summary, type SummaryStyle } from "@/lib/types.ts";
+import { checkFile } from "@/lib/upload.ts";
+import FilePicker from "./FilePicker";
 import HistoryList from "./HistoryList";
 import ResultCard from "./ResultCard";
 import Skeleton from "./Skeleton";
 import { useHistory } from "./useHistory";
 
-type Mode = "url" | "text";
+type Mode = "url" | "text" | "file";
 type Failure = { code: string; message: string };
 
 const TABS = [
   { id: "url" as const, label: "Tautan URL", icon: Link2 },
   { id: "text" as const, label: "Tempel Teks Manual", icon: FileText },
+  { id: "file" as const, label: "Unggah File", icon: FileUp },
 ];
 const OPTIONS: { id: SummaryStyle; icon: typeof Newspaper; hint: string }[] = [
   { id: "5w1h", icon: Newspaper, hint: "Apa, siapa, kapan, di mana, mengapa, bagaimana" },
@@ -23,11 +26,20 @@ const OPTIONS: { id: SummaryStyle; icon: typeof Newspaper; hint: string }[] = [
 // Galat jenis ini bisa diatasi dengan menempel teks secara manual.
 const MANUAL_HELPS = ["UPSTREAM_BLOCKED", "FETCH_FAILED", "TIMEOUT", "NO_CONTENT", "NOT_HTML", "TOO_MANY_REDIRECTS", "BLOCKED_ADDRESS"];
 
+/** Mengirim JSON atau file ke API; galat server dilempar sebagai Failure. */
+async function send(url: string, init: RequestInit): Promise<any> {
+  const res = await fetch(url, { method: "POST", ...init });
+  const data = await res.json().catch(() => null);
+  if (res.ok && data) return data;
+  throw data?.error ?? { code: "SERVER", message: `Server tidak memberikan respons yang valid (HTTP ${res.status}).` };
+}
+
 export default function Summarizer() {
   const [mode, setMode] = useState<Mode>("url");
   const [url, setUrl] = useState("");
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
+  const [file, setFile] = useState<File | null>(null);
   const [style, setStyle] = useState<SummaryStyle>("5w1h");
   const [fieldError, setFieldError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -67,7 +79,23 @@ export default function Summarizer() {
     (mode === "url" ? urlRef : textRef).current?.focus();
   }
 
+  function focusField() {
+    if (mode === "file") document.getElementById("berkas")?.focus();
+    else (mode === "url" ? urlRef : textRef).current?.focus();
+  }
+
+  function pickFile(next: File | null) {
+    const check = next && checkFile(next.name, next.size);
+    setFieldError(check && !check.ok ? check.reason : "");
+    setFile(next);
+  }
+
   function validate(): string {
+    if (mode === "file") {
+      if (!file) return "Pilih file PDF atau Word terlebih dahulu.";
+      const f = checkFile(file.name, file.size);
+      return f.ok ? "" : f.reason;
+    }
     if (mode === "url") { const c = checkUrl(url); return c.ok ? "" : c.reason; }
     const n = text.trim().length;
     if (n < MIN_TEXT) return `Teks minimal ${MIN_TEXT} karakter (saat ini ${n}).`;
@@ -79,25 +107,24 @@ export default function Summarizer() {
     e.preventDefault();
     const problem = validate();
     setFieldError(problem);
-    if (problem) return (mode === "url" ? urlRef : textRef).current?.focus();
+    if (problem) return focusField();
     controller.current?.abort();
     const current = (controller.current = new AbortController());
     setLoading(true); setFailure(null); setResult(null); revealOutput();
     try {
-      const res = await fetch("/api/summarize", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(mode === "url" ? { mode, url, style } : { mode, title, text, style }),
-        signal: current.signal,
-      });
-      const data = await res.json().catch(() => null);
-      if (!res.ok || !data?.sections) {
-        setFailure(data?.error ?? { code: "SERVER", message: `Server tidak memberikan respons yang valid (HTTP ${res.status}).` });
+      const json = (body: object) => send("/api/summarize", { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: current.signal });
+      let data: Summary;
+      if (mode === "file" && file) {
+        const doc = await send("/api/extract", { headers: { "Content-Type": "application/octet-stream", "X-File-Name": encodeURIComponent(file.name) }, body: file, signal: current.signal });
+        data = { ...(await json({ mode: "text", title: doc.title, text: doc.text, style })), sourceName: file.name, truncated: doc.truncated };
       } else {
-        setResult(data); history.add(data);
+        data = await json(mode === "url" ? { mode, url, style } : { mode, title, text, style });
       }
-    } catch {
-      if (!current.signal.aborted) setFailure({ code: "NETWORK", message: "Tidak dapat terhubung ke server. Periksa koneksi internet Anda." });
+      setResult(data); history.add(data);
+    } catch (e) {
+      if (current.signal.aborted) return;
+      const known = typeof (e as Failure)?.code === "string" && !(e instanceof Error);
+      setFailure(known ? (e as Failure) : { code: "NETWORK", message: "Tidak dapat terhubung ke server. Periksa koneksi internet Anda." });
     } finally {
       if (controller.current === current) setLoading(false);
     }
@@ -113,7 +140,8 @@ export default function Summarizer() {
   function onTabKey(e: React.KeyboardEvent) {
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
     e.preventDefault();
-    const next = mode === "url" ? "text" : "url";
+    const at = TABS.findIndex((t) => t.id === mode) + (e.key === "ArrowRight" ? 1 : TABS.length - 1);
+    const next = TABS[at % TABS.length].id;
     switchMode(next);
     document.getElementById("tab-" + next)?.focus();
   }
@@ -125,11 +153,11 @@ export default function Summarizer() {
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-8">
       <div className="min-w-0 space-y-6">
         <form onSubmit={submit} noValidate className="card p-4 sm:p-6">
-          <div role="tablist" aria-label="Sumber artikel" className="grid grid-cols-2 gap-1 rounded-xl bg-subtle p-1">
+          <div role="tablist" aria-label="Sumber artikel" className="grid grid-cols-3 gap-1 rounded-xl bg-subtle p-1">
             {TABS.map((t) => (
               <button key={t.id} id={"tab-" + t.id} type="button" role="tab" aria-selected={mode === t.id} aria-controls="panel-masukan"
                 tabIndex={mode === t.id ? 0 : -1} onClick={() => switchMode(t.id)} onKeyDown={onTabKey}
-                className={`btn px-2 text-center leading-tight ${mode === t.id ? "bg-surface text-accent-text shadow-sm" : "text-muted hover:text-ink"}`}>
+                className={`btn flex-col gap-1 px-1 py-2 text-center text-xs leading-tight sm:text-sm ${mode === t.id ? "bg-surface text-accent-text shadow-sm" : "text-muted hover:text-ink"}`}>
                 <t.icon aria-hidden className="size-4 shrink-0" />{t.label}
               </button>
             ))}
@@ -145,6 +173,11 @@ export default function Summarizer() {
                   placeholder="https://contoh.com/judul-artikel" className="field" {...errorProps} />
                 <p id="bantuan" className="mt-1.5 text-sm text-muted">Tautan artikel dari situs publik mana pun.</p>
               </>
+            ) : mode === "file" ? (
+              <>
+                <FilePicker file={file} onChange={pickFile} invalid={!!fieldError} describedBy={errorProps["aria-describedby"]} />
+                <p id="bantuan" className="mt-1.5 text-sm text-muted">File hanya dibaca untuk diringkas dan tidak disimpan di server.</p>
+              </>
             ) : (
               <>
                 <label htmlFor="judul" className="mb-1.5 block text-sm font-semibold">Judul <span className="font-normal text-muted">(opsional)</span></label>
@@ -156,10 +189,12 @@ export default function Summarizer() {
               </>
             )}
             {fieldError && <p id="galat-kolom" role="alert" className="mt-1.5 flex gap-1.5 text-sm font-medium text-danger"><AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" />{fieldError}</p>}
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              <button type="button" onClick={paste} className="btn-ghost"><ClipboardPaste aria-hidden className="size-4" />Tempel</button>
-              <button type="button" onClick={clear} disabled={!value} className="btn-ghost"><X aria-hidden className="size-4" />Hapus</button>
-            </div>
+            {mode !== "file" && (
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <button type="button" onClick={paste} className="btn-ghost"><ClipboardPaste aria-hidden className="size-4" />Tempel</button>
+                <button type="button" onClick={clear} disabled={!value} className="btn-ghost"><X aria-hidden className="size-4" />Hapus</button>
+              </div>
+            )}
           </div>
 
           <fieldset className="mt-6">
@@ -209,7 +244,7 @@ export default function Summarizer() {
                 <div>
                   <span className="mx-auto grid size-16 place-items-center rounded-2xl bg-soft text-accent-text"><Newspaper aria-hidden className="size-8" /></span>
                   <h2 className="mt-4 text-lg font-bold">Hasil ringkasan akan tampil di sini</h2>
-                  <p className="mx-auto mt-1 max-w-sm text-muted">Masukkan tautan atau teks artikel, pilih gaya ringkasan, lalu tekan Ringkas Sekarang.</p>
+                  <p className="mx-auto mt-1 max-w-sm text-muted">Masukkan tautan, teks, atau file artikel, pilih gaya ringkasan, lalu tekan Ringkas Sekarang.</p>
                 </div>
               </div>
             )}

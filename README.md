@@ -31,12 +31,17 @@ Produksi: `npm run build && npm start`. Uji: `npm test`.
 
 `style`: `5w1h`, `poin`, atau `dampak`. Galat: `{ "error": { "code", "message" } }`.
 
+`POST /api/extract` membaca file PDF atau Word (.docx), maksimal 4 MB. Body berisi file mentah dan
+header `X-File-Name` berisi nama file (URL-encoded). Hasil: `{ "title", "text", "truncated" }`.
+
 ## Keamanan
 
 - Hanya nama domain publik (alamat IP dan jaringan lokal ditolak); kredensial di URL dan port khusus ditolak; `http` dinaikkan ke `https`.
 - IP hasil DNS diperiksa pada saat koneksi (anti DNS rebinding); alamat privat/loopback ditolak.
 - Setiap redirect divalidasi ulang (maks. 4). Batas waktu 12 detik, batas ukuran 3 MB, hanya HTML.
 - API key hanya di server. Isi artikel diperlakukan sebagai data pada prompt.
+- File unggahan: jenis, ukuran, dan signature isinya diperiksa; isi .docx dibatasi setelah diekstrak
+  (anti zip bomb); PDF dibatasi 100 halaman dan 20 detik. File tidak disimpan.
 - Rate limit di memori. Tanpa `TRUST_PROXY=true`, hanya batas total server yang berlaku.
   Untuk trafik publik, gunakan rate limit di tingkat platform atau Redis.
 
@@ -45,12 +50,15 @@ Produksi: `npm run build && npm start`. Uji: `npm test`.
 Untuk URL `/berita/{kategori}/detail/{slug}`, server lebih dulu mencoba API konten
 `web.komdigi.go.id` (tidak resmi, belum diuji langsung), lalu HTML halaman.
 
+PDF hasil pindai (gambar) belum dapat dibaca karena tidak ada OCR. Format `.doc` lama tidak didukung.
+
 Ekstraksi teks bersifat heuristik. Bila portal merender isi lewat JavaScript atau memblokir server,
 pengguna diarahkan ke tab **Tempel Teks Manual**.
 
 ## Struktur
 
-- `app/api/summarize/route.ts` — endpoint
+- `app/api/summarize/route.ts` — endpoint ringkasan
+- `app/api/extract/route.ts` — endpoint pembaca file (`lib/upload.ts`, `lib/document.ts`)
 - `lib/` — validasi URL, fetch aman, ekstraksi, Gemini (System Prompt ada di `lib/gemini.ts`)
 - `components/` — antarmuka
 
