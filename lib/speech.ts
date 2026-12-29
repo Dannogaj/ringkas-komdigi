@@ -26,3 +26,11 @@ export function toChunks(s: Pick<Summary, "title" | "sections">): Chunk[] {
   });
   return chunks;
 }
+
+type Voice = { lang: string; localService: boolean };
+
+/** Suara Indonesia; yang terpasang di perangkat didahulukan karena bisa dipakai tanpa internet. */
+export function pickVoice<V extends Voice>(voices: readonly V[]): V | null {
+  const indonesian = voices.filter((v) => /^(id|in)([-_]|$)/i.test(v.lang)); // "in" adalah kode lama di Android
+  return indonesian.find((v) => v.localService) ?? indonesian[0] ?? null;
+}
