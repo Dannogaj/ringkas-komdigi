@@ -1,3 +1,4 @@
+import { AppError } from "./errors.ts";
 import { callGemini } from "./gemini.ts";
 import type { Answer } from "./types.ts";
 
@@ -18,7 +19,21 @@ const SCHEMA = {
 
 const strip = (s: string) => s.replace(/<\/?(artikel|pertanyaan)>/gi, "");
 
+const plain = (s: string) => s.toLowerCase().replace(/[“”"'‘’]/g, "").replace(/\s+/g, " ").trim().replace(/[.…,;]+$/, "");
+
+/** Kutipan hanya ditampilkan bila benar-benar ada di artikel, karena AI bisa saja mengarangnya. */
+export function parseAnswer(raw: string, article: string): Answer {
+  let data: any;
+  try { data = JSON.parse(raw); } catch { /* ditangani di bawah */ }
+  const answer = typeof data?.answer === "string" ? data.answer.trim() : "";
+  if (!answer) throw new AppError("AI_BAD_RESPONSE", "Layanan AI tidak memberikan jawaban. Silakan coba lagi.", 502);
+  const found = data.found === true;
+  const quote = typeof data.quote === "string" ? data.quote.trim() : "";
+  const proven = found && plain(quote).length >= 8 && plain(article).includes(plain(quote));
+  return { found, answer, quote: proven ? quote : "" };
+}
+
 export async function ask(article: { title: string; text: string }, question: string): Promise<Answer> {
   const prompt = `<artikel>\nJudul: ${strip(article.title)}\n\n${strip(article.text)}\n</artikel>\n\n<pertanyaan>\n${strip(question)}\n</pertanyaan>`;
-  return JSON.parse(await callGemini(ASK_PROMPT, prompt, SCHEMA));
+  return parseAnswer(await callGemini(ASK_PROMPT, prompt, SCHEMA), article.text);
 }
