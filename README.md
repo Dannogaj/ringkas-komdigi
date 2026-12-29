@@ -3,6 +3,12 @@
 Website peringkas artikel, berita, dan siaran pers dari situs publik mana pun.
 Next.js (App Router) · Tailwind CSS 4 · Lucide · Gemini API.
 
+## Dengarkan ringkasan
+
+Tombol **Dengarkan** di kartu hasil membacakan ringkasan dengan Web Speech API bawaan browser: gratis,
+tanpa kuota Gemini. Bagian yang dibaca disorot, bisa dijeda, dan kecepatannya bisa diatur. Suara mengikuti
+yang terpasang di perangkat; bila suara Indonesia tidak ada, muncul pemberitahuan.
+
 ## Menjalankan
 
 Butuh Node.js 22.18 atau lebih baru.
