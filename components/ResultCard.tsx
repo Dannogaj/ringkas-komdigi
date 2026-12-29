@@ -3,9 +3,12 @@ import { CalendarDays, Check, Clock, Copy, Download, ExternalLink, MessageCircle
 import { useEffect, useState } from "react";
 import { fileName, toPlainText, whatsappUrl } from "@/lib/format.ts";
 import { STYLE_LABEL, type Summary } from "@/lib/types.ts";
+import SpeechPlayer from "./SpeechPlayer";
+import { useSpeech } from "./useSpeech";
 
 export default function ResultCard({ summary }: { summary: Summary }) {
   const [copy, setCopy] = useState<"idle" | "ok" | "fail">("idle");
+  const speech = useSpeech(summary);
 
   useEffect(() => {
     if (copy === "idle") return;
@@ -42,10 +45,12 @@ export default function ResultCard({ summary }: { summary: Summary }) {
         <p className="mt-2 text-xs text-muted">Artikel asli ±{summary.originalMinutes} menit, ringkasan ±{summary.summaryMinutes} menit (asumsi 200 kata per menit).</p>
       </div>
 
+      <SpeechPlayer speech={speech} />
+
       <div className="space-y-5 p-5 sm:p-6">
         {summary.truncated && <p className="rounded-xl bg-subtle p-3 text-sm">Artikel sangat panjang; hanya bagian awalnya yang diringkas.</p>}
         {summary.sections.map((s, i) => (
-          <section key={i} className="border-l-4 border-accent pl-4">
+          <section key={i} className={`border-l-4 border-accent py-1 pl-4 transition-colors ${speech.section === i ? "rounded-r-lg bg-soft" : ""}`}>
             {s.heading && <h3 className="font-bold">{s.heading}</h3>}
             {s.text && <p className="mt-1 max-w-prose whitespace-pre-line break-words">{s.text}</p>}
             {s.points.length > 0 && (
