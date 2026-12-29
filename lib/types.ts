@@ -25,4 +25,12 @@ export type Summary = {
   savedMinutes: number;
   truncated: boolean;
   createdAt: string;
+  /** Teks sumber, dipakai fitur tanya jawab. Tidak ada pada riwayat lama. */
+  articleText?: string;
 };
+
+export const MIN_QUESTION = 5;
+export const MAX_QUESTION = 300;
+
+/** found: false berarti jawabannya memang tidak ada di artikel. quote: kutipan pendukung dari artikel. */
+export type Answer = { found: boolean; answer: string; quote: string };
