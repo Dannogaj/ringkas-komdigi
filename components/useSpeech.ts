@@ -9,6 +9,8 @@ export function useSpeech(summary: Summary) {
   const chunks = useMemo(() => toChunks(summary), [summary]);
   const [status, setStatus] = useState<SpeechStatus>("idle");
   const [index, setIndex] = useState(0);
+  const [rate, setRate] = useState(1);
+  const rateRef = useRef(1);
   // Setiap ucapan baru menaikkan nomor sesi, sehingga event dari ucapan lama diabaikan.
   const session = useRef(0);
 
@@ -27,6 +29,7 @@ export function useSpeech(summary: Summary) {
       setIndex(i);
       const u = new SpeechSynthesisUtterance(chunks[i].text);
       u.lang = "id-ID";
+      u.rate = rateRef.current;
       if (voice) u.voice = voice;
       u.onend = () => next(i + 1);
       u.onerror = () => { if (id === session.current) setStatus("idle"); };
@@ -41,8 +44,15 @@ export function useSpeech(summary: Summary) {
 
   function stop() { halt(); setStatus("idle"); setIndex(0); }
 
+  /** Kecepatan baru langsung terdengar: kalimat yang sedang dibaca diulang. */
+  function changeRate(value: number) {
+    rateRef.current = value;
+    setRate(value);
+    if (status === "playing") speakFrom(index);
+  }
+
   // Berhenti saat ringkasan diganti atau halaman ditutup.
   useEffect(() => () => { halt(); setStatus("idle"); setIndex(0); }, [summary, halt]);
 
-  return { status, play: () => speakFrom(status === "paused" ? index : 0), pause, stop };
+  return { status, play: () => speakFrom(status === "paused" ? index : 0), pause, stop, rate, changeRate };
 }

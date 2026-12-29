@@ -2,6 +2,8 @@
 import { Pause, Play, Square, Volume2 } from "lucide-react";
 import type { useSpeech } from "./useSpeech";
 
+const RATES = [0.75, 1, 1.25, 1.5, 2];
+
 export default function SpeechPlayer({ speech }: { speech: ReturnType<typeof useSpeech> }) {
   const { status } = speech;
   const label = status === "playing" ? "Jeda" : status === "paused" ? "Lanjutkan" : "Dengarkan";
@@ -13,6 +15,11 @@ export default function SpeechPlayer({ speech }: { speech: ReturnType<typeof use
           {status === "playing" ? <Pause aria-hidden className="size-4" /> : <Play aria-hidden className="size-4" />}{label}
         </button>
         {status !== "idle" && <button type="button" onClick={speech.stop} className="btn-ghost"><Square aria-hidden className="size-4" />Berhenti</button>}
+        <label className="ml-auto flex items-center gap-2 text-sm text-muted">Kecepatan
+          <select value={speech.rate} onChange={(e) => speech.changeRate(Number(e.target.value))} className="min-h-11 rounded-xl border border-line bg-surface px-2 font-semibold text-ink">
+            {RATES.map((x) => <option key={x} value={x}>{x.toLocaleString("id-ID")}×</option>)}
+          </select>
+        </label>
       </div>
     </section>
   );
