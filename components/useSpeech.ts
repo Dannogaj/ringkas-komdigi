@@ -3,6 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { pickVoice, toChunks } from "@/lib/speech.ts";
 import type { Summary } from "@/lib/types.ts";
 
+const RATE_KEY = "ringkas-komdigi:rate";
+
 export type SpeechStatus = "idle" | "playing" | "paused";
 
 export function useSpeech(summary: Summary) {
@@ -14,6 +16,13 @@ export function useSpeech(summary: Summary) {
   const [support, setSupport] = useState<"checking" | "none" | "no-voice" | "ok">("checking");
   // Setiap ucapan baru menaikkan nomor sesi, sehingga event dari ucapan lama diabaikan.
   const session = useRef(0);
+
+  useEffect(() => {
+    try {
+      const saved = Number(localStorage.getItem(RATE_KEY));
+      if (saved >= 0.5 && saved <= 2) { rateRef.current = saved; setRate(saved); }
+    } catch {}
+  }, []);
 
   // Daftar suara dimuat menyusul, jadi diperiksa ulang saat browser mengabarkannya.
   useEffect(() => {
@@ -58,6 +67,7 @@ export function useSpeech(summary: Summary) {
   function changeRate(value: number) {
     rateRef.current = value;
     setRate(value);
+    try { localStorage.setItem(RATE_KEY, String(value)); } catch {}
     if (status === "playing") speakFrom(index);
   }
 
